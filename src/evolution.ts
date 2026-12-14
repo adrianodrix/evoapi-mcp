@@ -32,6 +32,9 @@ export interface MessageKey {
   remoteJidAlt?: string;
   fromMe?: boolean;
   participant?: string;
+  participantAlt?: string;
+  participantPn?: string;
+  senderPn?: string;
 }
 
 export interface MessageRecord {
@@ -84,6 +87,11 @@ export interface ReadMessageKey {
   remoteJid: string;
   fromMe: boolean;
   id: string;
+  /**
+   * Autor da mensagem em grupo. A Evolution 2.3.x descarta este campo ao
+   * montar as chaves para o Baileys; vai junto para quando ela passar a usar.
+   */
+  participant?: string;
 }
 
 export interface FindMessagesQuery {

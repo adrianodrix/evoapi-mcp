@@ -71,6 +71,54 @@ export const MESSAGES = [
     message: { documentMessage: { fileName: 'tabela-FREIOS.pdf', caption: '' } },
     messageTimestamp: NOW - 120,
   },
+  {
+    id: 'g2',
+    key: {
+      id: 'G2',
+      remoteJid: '120363000000000000@g.us',
+      fromMe: false,
+      participant: '5511988887777@s.whatsapp.net',
+    },
+    pushName: 'João Peças',
+    messageType: 'conversation',
+    message: { conversation: 'Reunião dos sócios amanhã às 9h' },
+    messageTimestamp: NOW - 200,
+  },
+  {
+    id: 'l1',
+    key: {
+      id: 'L1',
+      remoteJid: '67000000000001@lid',
+      remoteJidAlt: '5511977776666@s.whatsapp.net',
+      fromMe: false,
+    },
+    pushName: 'Caio',
+    messageType: 'conversation',
+    message: { conversation: 'Ofertas liberadas' },
+    messageTimestamp: NOW - 300,
+  },
+  {
+    id: 'l2',
+    key: { id: 'L2', remoteJid: '67000000000002@lid', fromMe: false },
+    pushName: 'Sem número',
+    messageType: 'conversation',
+    message: { conversation: 'Oi' },
+    messageTimestamp: NOW - 310,
+  },
+  {
+    id: 'g3',
+    key: {
+      id: 'G3',
+      remoteJid: '120363111111111111@g.us',
+      fromMe: false,
+      participant: '67000000000003@lid',
+      participantAlt: '5511966665555@s.whatsapp.net',
+    },
+    pushName: 'Bia',
+    messageType: 'conversation',
+    message: { conversation: 'Bom dia' },
+    messageTimestamp: NOW - 320,
+  },
 ];
 
 export const CONTACTS = [
