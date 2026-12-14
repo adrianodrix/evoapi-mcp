@@ -1,0 +1,42 @@
+# Sobe o servidor MCP ao lado da Evolution API.
+#
+# 1. Copie .env.example para .env e preencha.
+# 2. Ajuste EVOLUTION_NETWORK para a rede Docker em que a Evolution roda
+#    (veja com: docker network ls). Assim o EVOLUTION_URL pode ser
+#    http://<nome-do-serviço-da-evolution>:8080, sem sair para a internet.
+# 3. docker compose up -d --build
+#
+# A porta fica presa ao 127.0.0.1 do VPS: quem atende o público é o seu
+# proxy reverso com HTTPS (Caddy, Traefik, Nginx). Veja o README.
+
+services:
+  evoapi-mcp:
+    build: .
+    image: evoapi-mcp:local
+    container_name: evoapi-mcp
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "3000"
+      DATA_DIR: /data
+    ports:
+      - "127.0.0.1:${MCP_HOST_PORT:-3100}:3000"
+    volumes:
+      - evoapi-mcp-data:/data
+    networks:
+      - evolution
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  evoapi-mcp-data:
+
+networks:
+  evolution:
+    external: true
+    name: ${EVOLUTION_NETWORK:-evolution-net}

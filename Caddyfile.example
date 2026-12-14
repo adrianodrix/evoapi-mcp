@@ -1,0 +1,7 @@
+# Exemplo para Caddy no próprio VPS (fora do Docker). O Caddy pega o
+# certificado HTTPS sozinho. Troque o domínio pelo seu e aponte o DNS dele
+# para o IP do VPS antes.
+whatsapp-mcp.seudominio.com.br {
+	encode gzip
+	reverse_proxy 127.0.0.1:3100
+}
