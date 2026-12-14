@@ -209,7 +209,7 @@ test('fluxo OAuth completo + MCP initialize, tools/list e tools/call', async () 
   assert.match(mcp.getInstructions() ?? '', /espere o ok/);
 
   const { tools } = await mcp.listTools();
-  assert.equal(tools.length, 7);
+  assert.equal(tools.length, 8);
 
   const res = (await mcp.callTool({ name: 'whatsapp_listar_conversas', arguments: { limite: 5 } })) as any;
   const data = JSON.parse(res.content[0].text);

@@ -178,6 +178,12 @@ export async function startMockEvolution(): Promise<MockEvolution> {
       if (offset) list = list.slice((page - 1) * offset, page * offset);
       return send(200, list);
     }
+    if (p.startsWith('/chat/markMessageAsRead/')) {
+      if (!Array.isArray(body?.readMessages) || body.readMessages.length === 0) {
+        return send(400, { status: 400, error: 'Bad Request', response: { message: ['readMessages is required'] } });
+      }
+      return send(201, { message: 'Read messages', read: 'success' });
+    }
     return send(404, { status: 404, error: 'Not Found', response: { message: `rota ${p}` } });
   });
 
