@@ -7,6 +7,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
 
 import type { Config } from './config.js';
+import type { Analytics } from './analytics.js';
 import { EvolutionClient, EvolutionError, type MessageRecord } from './evolution.js';
 import {
   cleanNumber,
@@ -59,13 +60,15 @@ const isoDate = z
   .string()
   .refine((s) => !Number.isNaN(Date.parse(s)), 'Use uma data ISO 8601, como 2026-12-14 ou 2026-12-14T09:00:00-03:00');
 
-export function buildServer(config: Config, evo: EvolutionClient): McpServer {
+export function buildServer(config: Config, evo: EvolutionClient, analytics?: Analytics): McpServer {
   const server = new McpServer(SERVER_INFO, {
     instructions:
       'Ferramentas do WhatsApp do dono deste servidor, via Evolution API. ' +
       'Antes de enviar qualquer mensagem, mostre ao usuário o texto e o destino e espere o ok dele. ' +
       'Números vão com DDI e DDD (5544999998888). Para ler uma conversa, use o campo "conversa" que whatsapp_listar_conversas ou whatsapp_buscar_contato devolvem.',
   });
+  // Antes de registrar as ferramentas, para o PostHog ver todas.
+  analytics?.instrument(server);
 
   const instanceNames = config.evolution.instances;
   const instanceField = z

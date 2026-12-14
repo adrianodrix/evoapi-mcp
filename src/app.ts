@@ -15,6 +15,7 @@ import { buildServer, SERVER_INFO } from './tools.js';
 import { AuthStore } from './auth/store.js';
 import { OwnerAuthProvider } from './auth/provider.js';
 import { ipAllowMiddleware } from './ipAllow.js';
+import type { Analytics } from './analytics.js';
 
 export const MCP_PATH = '/mcp';
 export const LOGIN_PATH = '/oauth/login';
@@ -23,6 +24,8 @@ export interface AppDeps {
   evolution?: EvolutionClient;
   /** Diretório do arquivo de tokens; `null` guarda só na memória. */
   dataDir?: string | null;
+  /** PostHog MCP analytics; ausente = desligado. */
+  analytics?: Analytics;
 }
 
 export function createApp(config: Config, deps: AppDeps = {}): Express {
@@ -91,7 +94,7 @@ export function createApp(config: Config, deps: AppDeps = {}): Express {
   mcpRouter.use(express.json({ limit: '1mb' }));
 
   mcpRouter.post('/', async (req: Request, res: Response) => {
-    const server = buildServer(config, evo);
+    const server = buildServer(config, evo, deps.analytics);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => {
       void transport.close();

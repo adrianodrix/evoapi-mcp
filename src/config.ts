@@ -39,6 +39,8 @@ export interface Config {
   /** Valor do "trust proxy" do Express (quantos proxies na frente). */
   trustProxy: string | number | boolean;
   timeZone: string;
+  /** PostHog MCP analytics; ausente = desligado. */
+  posthog?: { projectToken: string; host: string; serverBuild?: string };
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -126,5 +128,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataDir: env.DATA_DIR?.trim() || './data',
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
     timeZone: env.TZ_DISPLAY?.trim() || 'America/Sao_Paulo',
+    posthog: env.POSTHOG_PROJECT_TOKEN?.trim()
+      ? {
+          projectToken: env.POSTHOG_PROJECT_TOKEN.trim(),
+          host: (env.POSTHOG_HOST?.trim() || 'https://us.i.posthog.com').replace(/\/+$/, ''),
+          serverBuild: env.POSTHOG_SERVER_BUILD?.trim() || undefined,
+        }
+      : undefined,
   };
 }

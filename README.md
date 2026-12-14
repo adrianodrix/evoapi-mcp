@@ -72,6 +72,12 @@ Obrigatórias:
 
 Opcionais: `EVOLUTION_INSTANCES` (outras instâncias, separadas por vírgula; cada ferramenta ganha o campo `instancia`), `READ_ONLY`, `MCP_STATIC_TOKEN`, `ALLOWED_IPS`, `ALLOWED_REDIRECT_URIS`, `ALLOW_LOOPBACK_REDIRECTS`, `TRUST_PROXY`, `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_SECONDS`, `TZ_DISPLAY`, `EVOLUTION_TIMEOUT_MS`, `PORT`, `DATA_DIR`. O [.env.example](.env.example) explica cada uma.
 
+### PostHog MCP analytics (opcional)
+
+Com `POSTHOG_PROJECT_TOKEN` definido, cada chamada de ferramenta vira um evento `$mcp_tool_call` no PostHog (também `$mcp_initialize` e `$mcp_tools_list`), pelo [@posthog/mcp](https://posthog.com/docs/mcp-analytics/installation/typescript). `POSTHOG_HOST` é o endereço de ingestão (padrão `https://us.i.posthog.com`) e `POSTHOG_SERVER_BUILD` marca a versão no ar.
+
+O que vai: o nome e a descrição da ferramenta, a duração, se deu erro, o nome dos campos usados (como `instancia`), o nome e a versão do servidor e do cliente MCP. O que não vai: o valor dos argumentos (números, nomes, texto das mensagens), as respostas, o texto dos erros e o IP para geolocalização. Nenhum parâmetro extra é injetado nas ferramentas. Os eventos saem em lote e o servidor manda o resto da fila ao receber `SIGTERM`.
+
 ## Como subir no VPS
 
 Pré-requisitos: Docker com Compose, a Evolution rodando em Docker, um subdomínio apontando para o VPS (por exemplo `whatsapp-mcp.seudominio.com.br`) e um proxy reverso com HTTPS.
