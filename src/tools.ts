@@ -104,6 +104,10 @@ export function buildServer(config: Config, evo: EvolutionClient): McpServer {
 
   /** Resolve número ou JID para o JID que a Evolution guarda nas mensagens. */
   const jidCache = new Map<string, string>();
+  function firstPhoneJid(...cands: Array<string | undefined | null>): string | undefined {
+    return cands.find((c): c is string => typeof c === 'string' && c.endsWith('@s.whatsapp.net'));
+  }
+
   async function resolveJid(instance: string, input: string): Promise<string> {
     const t = input.trim();
     if (isJid(t)) return t;
@@ -256,7 +260,7 @@ export function buildServer(config: Config, evo: EvolutionClient): McpServer {
           'e, se ele usa a confirmação de leitura, quem mandou pode ver o visto azul. ' +
           `Por padrão confirma a leitura das ${DEFAULT_MARK} mensagens recebidas mais recentes que a Evolution salvou; ` +
           '"quantidade" muda esse número. ' +
-          'A Evolution só confirma o envio do pedido, não a leitura no celular: em grupos e em conversas @lid o WhatsApp pode ignorar. ' +
+          'A Evolution só confirma o envio do pedido, não a leitura no celular: em grupos o WhatsApp pode ignorar. Em conversas @lid, usa o número de telefone que vem na mensagem, quando há. ' +
           'A conversa pode ser um número com DDI e DDD ou o JID que whatsapp_listar_conversas devolve.',
         inputSchema: {
           conversa: z.string().min(3).describe('Número com DDI e DDD, ou JID da conversa ou do grupo.'),
@@ -291,6 +295,7 @@ export function buildServer(config: Config, evo: EvolutionClient): McpServer {
           // As páginas vêm da mais nova para a mais antiga; pegamos as recebidas.
           const keys: ReadMessageKey[] = [];
           const seen = new Set<string>();
+          let trocouLid = false;
           const maxPages = Math.ceil(MAX_MARK / 100) + 1;
           for (let page = 1; page <= maxPages && keys.length < target; page++) {
             const res = await evo.findMessages(instance, { remoteJid, page, offset: 100 });
@@ -299,8 +304,23 @@ export function buildServer(config: Config, evo: EvolutionClient): McpServer {
               const id = r.key?.id;
               if (!id || r.key?.fromMe || seen.has(id)) continue;
               seen.add(id);
-              const key: ReadMessageKey = { remoteJid: r.key?.remoteJid || remoteJid, fromMe: false, id };
-              if (r.key?.participant) key.participant = r.key.participant;
+              const k = r.key ?? {};
+              const isGroup = remoteJid.endsWith('@g.us');
+              // A Evolution 2.3.x ignora conversas @lid ao marcar como lidas:
+              // usamos o JID de telefone que vem na própria mensagem, quando houver.
+              let jid = k.remoteJid || remoteJid;
+              if (!isGroup && jid.endsWith('@lid')) {
+                const phone = firstPhoneJid(k.remoteJidAlt, k.senderPn);
+                if (phone) {
+                  jid = phone;
+                  trocouLid = true;
+                }
+              }
+              const key: ReadMessageKey = { remoteJid: jid, fromMe: false, id };
+              if (isGroup) {
+                const author = firstPhoneJid(k.participantAlt, k.participantPn, k.senderPn) ?? k.participant;
+                if (author) key.participant = firstPhoneJid(k.participant) ?? author;
+              }
               keys.push(key);
               if (keys.length >= target) break;
             }
@@ -330,14 +350,18 @@ export function buildServer(config: Config, evo: EvolutionClient): McpServer {
               'Em grupos, a Evolution 2.3.x não repassa ao WhatsApp quem mandou cada mensagem, e o WhatsApp pode ignorar a leitura (mais comum em grupos novos, de JID 120363…). Confira no celular.',
             );
           }
-          if (remoteJid.endsWith('@lid')) {
-            avisos.push('Conversas com identificador @lid são ignoradas pela Evolution 2.3.x ao marcar como lidas. Confira no celular.');
+          const aindaLid = keys.some((k) => k.remoteJid.endsWith('@lid'));
+          if (aindaLid) {
+            avisos.push(
+              'Algumas mensagens só têm o identificador @lid, sem o número de telefone, e a Evolution 2.3.x ignora essas ao marcar como lidas. Confira no celular.',
+            );
           }
           return ok({
             ...base,
             marcadas: keys.length,
             pedidoAceito: res?.read === 'success' || /read/i.test(res?.message ?? ''),
             comAutor: keys.some((k) => k.participant) && !semAutor ? true : undefined,
+            numeroNoLugarDoLid: trocouLid ? [...new Set(keys.map((k) => k.remoteJid).filter((j) => !j.endsWith('@lid')))] : undefined,
             avisos: avisos.length ? avisos : undefined,
           });
         }),

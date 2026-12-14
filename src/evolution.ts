@@ -32,6 +32,9 @@ export interface MessageKey {
   remoteJidAlt?: string;
   fromMe?: boolean;
   participant?: string;
+  participantAlt?: string;
+  participantPn?: string;
+  senderPn?: string;
 }
 
 export interface MessageRecord {

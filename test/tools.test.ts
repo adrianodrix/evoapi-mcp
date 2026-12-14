@@ -292,6 +292,36 @@ test('marcar lidas em grupo manda o autor de cada mensagem e avisa do limite da 
   ]);
 });
 
+test('marcar lidas em conversa @lid usa o número de telefone que vem na mensagem', async () => {
+  const client = await connect();
+  const r = await call(client, 'whatsapp_marcar_lidas', { conversa: '67000000000001@lid' });
+  assert.equal(r.isError, false, r.text);
+  assert.equal(r.json.marcadas, 1);
+  assert.deepEqual(r.json.numeroNoLugarDoLid, ['5511977776666@s.whatsapp.net']);
+  assert.equal(r.json.avisos, undefined);
+  assert.deepEqual(lastRequest('/chat/markMessageAsRead/')?.body.readMessages, [
+    { remoteJid: '5511977776666@s.whatsapp.net', fromMe: false, id: 'L1' },
+  ]);
+});
+
+test('marcar lidas em conversa @lid sem número na mensagem avisa', async () => {
+  const client = await connect();
+  const r = await call(client, 'whatsapp_marcar_lidas', { conversa: '67000000000002@lid' });
+  assert.equal(r.isError, false, r.text);
+  assert.equal(r.json.numeroNoLugarDoLid, undefined);
+  assert.match(r.json.avisos.join(' '), /@lid/);
+  assert.equal(lastRequest('/chat/markMessageAsRead/')?.body.readMessages[0].remoteJid, '67000000000002@lid');
+});
+
+test('marcar lidas em grupo usa o número do autor quando o participant é @lid', async () => {
+  const client = await connect();
+  const r = await call(client, 'whatsapp_marcar_lidas', { conversa: '120363111111111111@g.us' });
+  assert.equal(r.isError, false, r.text);
+  assert.deepEqual(lastRequest('/chat/markMessageAsRead/')?.body.readMessages, [
+    { remoteJid: '120363111111111111@g.us', fromMe: false, id: 'G3', participant: '5511966665555@s.whatsapp.net' },
+  ]);
+});
+
 test('marcar lidas manda de novo sem o autor se a Evolution recusar o campo', async () => {
   const client = await connect();
   const before = mock.requests.length;
