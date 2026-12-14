@@ -1,6 +1,6 @@
 # evoapi-mcp: o WhatsApp da Evolution API como conector do Claude
 
-Servidor MCP pequeno que fica na frente da sua **Evolution API v2** e deixa o Claude (Duet, claude.ai, Desktop, celular) ler e enviar mensagens de WhatsApp. Ele roda no seu VPS, ao lado da Evolution, e entra no Claude como **conector personalizado remoto**, só com a URL.
+Servidor MCP pequeno que fica na frente da sua **Evolution API v2** e deixa o Claude (Duet, claude.ai, Desktop, celular) ler, enviar e marcar como lidas mensagens de WhatsApp. Ele roda no seu VPS, ao lado da Evolution, e entra no Claude como **conector personalizado remoto**, só com a URL.
 
 - Transporte: MCP **Streamable HTTP**, sem sessão, em `https://SEU_DOMINIO/mcp`.
 - Proteção: **OAuth 2.1 embutido**, com registro dinâmico de cliente e PKCE, que só libera depois de você digitar a sua senha.
@@ -17,10 +17,13 @@ Servidor MCP pequeno que fica na frente da sua **Evolution API v2** e deixa o Cl
 | `whatsapp_buscar_contato` | Procura por nome ou número; com número, confere se ele tem WhatsApp. | leitura |
 | `whatsapp_enviar_texto` | Envia texto para número ou grupo. | **envio** |
 | `whatsapp_enviar_midia` | Envia imagem, vídeo, documento ou áudio de voz a partir de uma URL. | **envio** |
+| `whatsapp_marcar_lidas` | Marca como lidas as mensagens recebidas e não lidas de uma conversa ou grupo. Não envia mensagem, mas muda o estado de leitura no celular. | muda estado |
 
 As de envio vão marcadas com `readOnlyHint: false` e `destructiveHint: true`, e as instruções do servidor pedem ao Claude para mostrar o texto e o destino antes. Assim o Claude pede a sua confirmação antes de mandar. Com `READ_ONLY=true` elas nem aparecem.
 
-Endpoints da Evolution usados (conferidos no código-fonte da v2.3.8): `GET /instance/connectionState/{inst}`, `POST /message/sendText/{inst}`, `POST /message/sendMedia/{inst}`, `POST /message/sendWhatsAppAudio/{inst}`, `POST /chat/findChats/{inst}`, `POST /chat/findMessages/{inst}`, `POST /chat/findContacts/{inst}` e `POST /chat/whatsappNumbers/{inst}`, todos com o cabeçalho `apikey`.
+`whatsapp_marcar_lidas` vai com `readOnlyHint: false` e `destructiveHint: false`: não manda nada a ninguém, mas a conversa deixa de aparecer como não lida no celular e, se você usa a confirmação de leitura, quem mandou vê o visto azul. Por padrão ela marca tantas mensagens recebidas quanto as não lidas que a Evolution informa para a conversa (até 20 quando a Evolution não informa); o campo `quantidade` força as N recebidas mais recentes, até 500. Com `READ_ONLY=true` ela também some.
+
+Endpoints da Evolution usados (conferidos no código-fonte da v2.3.8): `GET /instance/connectionState/{inst}`, `POST /message/sendText/{inst}`, `POST /message/sendMedia/{inst}`, `POST /message/sendWhatsAppAudio/{inst}`, `POST /chat/findChats/{inst}`, `POST /chat/findMessages/{inst}`, `POST /chat/findContacts/{inst}`, `POST /chat/whatsappNumbers/{inst}` e `POST /chat/markMessageAsRead/{inst}` (corpo `{ readMessages: [{ remoteJid, fromMe, id }] }`, conforme a documentação da v2), todos com o cabeçalho `apikey`.
 
 ## O que precisa estar ligado na Evolution
 
@@ -140,5 +143,6 @@ Os testes não tocam em nenhuma Evolution real. Eles sobem uma Evolution falsa e
 - **Filtro de data:** a Evolution só filtra quando vêm início e fim juntos; o servidor completa a ponta que faltar.
 - **Mídia:** o envio é só por URL pública, que a Evolution baixa. Receber arquivos devolve o texto e, se a Evolution guarda mídia em S3, o `midiaUrl`; o arquivo em si não vem.
 - **Grupos:** dá para enviar para o JID do grupo (`...@g.us`). Não há ferramentas de administração de grupo.
+- **Marcar como lida:** só marca mensagens que a Evolution salvou no banco. A Evolution manda a confirmação de leitura só para conversas de número (`@s.whatsapp.net`) e grupos (`@g.us`); conversas com identificador `@lid` podem ser ignoradas por ela, e a resposta avisa. O contador de não lidas que `whatsapp_listar_conversas` mostra vem do banco da Evolution e pode demorar a zerar depois de marcar.
 - **Sem sessão:** cada chamada é independente. Não há avisos em tempo real de mensagem nova; o Claude lê quando você pede.
 - O estado do OAuth fica num arquivo no volume `/data`. Rode uma réplica só.

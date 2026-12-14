@@ -80,6 +80,12 @@ export interface WhatsAppNumberResult {
   lid?: string;
 }
 
+export interface ReadMessageKey {
+  remoteJid: string;
+  fromMe: boolean;
+  id: string;
+}
+
 export interface FindMessagesQuery {
   remoteJid?: string;
   fromMe?: boolean;
@@ -207,6 +213,15 @@ export class EvolutionClient {
     if (q.page) body.page = q.page;
     if (q.offset) body.offset = q.offset;
     return this.request<FindMessagesResponse>('POST', `/chat/findMessages/${this.inst(instance)}`, body);
+  }
+
+  // ---- estado de leitura ------------------------------------------------
+
+  /** POST /chat/markMessageAsRead/{inst}: envia a confirmação de leitura das mensagens. */
+  markMessageAsRead(instance: string, readMessages: ReadMessageKey[]) {
+    return this.request<{ message?: string; read?: string }>('POST', `/chat/markMessageAsRead/${this.inst(instance)}`, {
+      readMessages,
+    });
   }
 
   findContacts(instance: string, opts: { remoteJid?: string; offset?: number; page?: number } = {}) {

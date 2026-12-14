@@ -58,7 +58,7 @@ function lastRequest(prefix: string) {
   return [...mock.requests].reverse().find((r) => r.path.startsWith(prefix));
 }
 
-test('lista as 7 ferramentas, com envio marcado como destrutivo', async () => {
+test('lista as 8 ferramentas, com envio marcado como destrutivo', async () => {
   const client = await connect();
   const { tools } = await client.listTools();
   const names = tools.map((t) => t.name).sort();
@@ -69,20 +69,23 @@ test('lista as 7 ferramentas, com envio marcado como destrutivo', async () => {
     'whatsapp_enviar_texto',
     'whatsapp_ler_mensagens',
     'whatsapp_listar_conversas',
+    'whatsapp_marcar_lidas',
     'whatsapp_status',
   ]);
   for (const t of tools) {
     const send = t.name.startsWith('whatsapp_enviar');
-    assert.equal(t.annotations?.readOnlyHint, !send, `${t.name} readOnlyHint`);
+    const changesState = send || t.name === 'whatsapp_marcar_lidas';
+    assert.equal(t.annotations?.readOnlyHint, !changesState, `${t.name} readOnlyHint`);
     assert.equal(t.annotations?.destructiveHint, send, `${t.name} destructiveHint`);
     assert.ok(t.description && t.description.length > 40, `${t.name} tem descrição`);
   }
 });
 
-test('READ_ONLY=true esconde as ferramentas de envio', async () => {
+test('READ_ONLY=true esconde as ferramentas de envio e a de marcar como lida', async () => {
   const client = await connect({ READ_ONLY: 'true' });
   const { tools } = await client.listTools();
   assert.ok(!tools.some((t) => t.name.startsWith('whatsapp_enviar')));
+  assert.ok(!tools.some((t) => t.name === 'whatsapp_marcar_lidas'));
   assert.equal(tools.length, 5);
 });
 
@@ -226,6 +229,63 @@ test('buscar contato por nome (sem acento) e por número', async () => {
   const no = await call(client, 'whatsapp_buscar_contato', { termo: '5500111112222' });
   assert.equal(no.json.whatsapp.existe, false);
   assert.deepEqual(no.json.contatos, []);
+});
+
+test('marcar lidas marca só as recebidas, no número de não lidas da conversa', async () => {
+  const client = await connect();
+  const before = mock.requests.length;
+  const r = await call(client, 'whatsapp_marcar_lidas', { conversa: '+55 44 99999-0001' });
+  assert.equal(r.isError, false, r.text);
+  assert.equal(r.json.conversa, '5544999990001@s.whatsapp.net');
+  assert.equal(r.json.nome, 'Alysson');
+  assert.equal(r.json.naoLidasAntes, 2);
+  assert.equal(r.json.marcadas, 2);
+  assert.equal(r.json.resposta, 'success');
+  assert.deepEqual(lastRequest('/chat/findChats/')?.body, { where: { remoteJid: '5544999990001@s.whatsapp.net' } });
+  const mark = lastRequest('/chat/markMessageAsRead/');
+  assert.equal(mark?.method, 'POST');
+  assert.equal(mark?.path, `/chat/markMessageAsRead/${INSTANCE}`);
+  assert.equal(mark?.apikey, API_KEY);
+  // M2 é do dono e fica de fora.
+  assert.deepEqual(mark?.body, {
+    readMessages: [
+      { remoteJid: '5544999990001@s.whatsapp.net', fromMe: false, id: 'M3' },
+      { remoteJid: '5544999990001@s.whatsapp.net', fromMe: false, id: 'M1' },
+    ],
+  });
+  assert.ok(mock.requests.slice(before).every((q) => !q.path.startsWith('/message/')), 'não envia mensagem');
+});
+
+test('marcar lidas com quantidade marca as N recebidas mais recentes', async () => {
+  const client = await connect();
+  const r = await call(client, 'whatsapp_marcar_lidas', { conversa: '5544999990001@s.whatsapp.net', quantidade: 1 });
+  assert.equal(r.json.marcadas, 1);
+  assert.deepEqual(lastRequest('/chat/markMessageAsRead/')?.body.readMessages, [
+    { remoteJid: '5544999990001@s.whatsapp.net', fromMe: false, id: 'M3' },
+  ]);
+});
+
+test('marcar lidas não chama a Evolution quando não há não lidas ou recebidas', async () => {
+  const client = await connect();
+  const before = mock.requests.length;
+  const g = await call(client, 'whatsapp_marcar_lidas', { conversa: '120363000000000000@g.us' });
+  assert.equal(g.isError, false, g.text);
+  assert.equal(g.json.grupo, true);
+  assert.equal(g.json.marcadas, 0);
+  assert.match(g.json.motivo, /não tem mensagens não lidas/);
+
+  const f = await call(client, 'whatsapp_marcar_lidas', { conversa: '120363000000000000@g.us', quantidade: 5 });
+  assert.equal(f.json.marcadas, 0);
+  assert.match(f.json.motivo, /Não achei mensagens recebidas/);
+  assert.ok(!mock.requests.slice(before).some((q) => q.path.startsWith('/chat/markMessageAsRead/')));
+});
+
+test('marcar lidas: erro da Evolution vira resposta de erro', async () => {
+  const client = await connect();
+  mock.failNext('/chat/markMessageAsRead/', 400, { status: 400, error: 'Bad Request', response: { message: ['readMessages is required'] } });
+  const r = await call(client, 'whatsapp_marcar_lidas', { conversa: '5544999990001' });
+  assert.equal(r.isError, true);
+  assert.match(r.text, /respondeu 400: readMessages is required/);
 });
 
 test('erro da Evolution vira resposta de erro legível, sem derrubar o servidor', async () => {
