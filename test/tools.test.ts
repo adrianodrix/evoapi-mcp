@@ -231,7 +231,7 @@ test('buscar contato por nome (sem acento) e por número', async () => {
   assert.deepEqual(no.json.contatos, []);
 });
 
-test('marcar lidas marca só as recebidas, no número de não lidas da conversa', async () => {
+test('marcar lidas marca as recebidas mais recentes, sem as do dono e sem mandar mensagem', async () => {
   const client = await connect();
   const before = mock.requests.length;
   const r = await call(client, 'whatsapp_marcar_lidas', { conversa: '+55 44 99999-0001' });
@@ -240,8 +240,14 @@ test('marcar lidas marca só as recebidas, no número de não lidas da conversa'
   assert.equal(r.json.nome, 'Alysson');
   assert.equal(r.json.naoLidasAntes, 2);
   assert.equal(r.json.marcadas, 2);
-  assert.equal(r.json.resposta, 'success');
+  assert.equal(r.json.pedidoAceito, true);
+  assert.equal(r.json.avisos, undefined);
   assert.deepEqual(lastRequest('/chat/findChats/')?.body, { where: { remoteJid: '5544999990001@s.whatsapp.net' } });
+  assert.deepEqual(lastRequest('/chat/findMessages/')?.body, {
+    where: { key: { remoteJid: '5544999990001@s.whatsapp.net' } },
+    page: 1,
+    offset: 100,
+  });
   const mark = lastRequest('/chat/markMessageAsRead/');
   assert.equal(mark?.method, 'POST');
   assert.equal(mark?.path, `/chat/markMessageAsRead/${INSTANCE}`);
@@ -256,6 +262,15 @@ test('marcar lidas marca só as recebidas, no número de não lidas da conversa'
   assert.ok(mock.requests.slice(before).every((q) => !q.path.startsWith('/message/')), 'não envia mensagem');
 });
 
+test('marcar lidas não para na contagem de não lidas da Evolution, que fica abaixo da do celular', async () => {
+  const client = await connect();
+  // A Evolution diz 0 não lidas no grupo, mas o celular pode ter mais: marca mesmo assim.
+  const g = await call(client, 'whatsapp_marcar_lidas', { conversa: '120363000000000000@g.us' });
+  assert.equal(g.isError, false, g.text);
+  assert.equal(g.json.naoLidasAntes, 0);
+  assert.equal(g.json.marcadas, 1);
+});
+
 test('marcar lidas com quantidade marca as N recebidas mais recentes', async () => {
   const client = await connect();
   const r = await call(client, 'whatsapp_marcar_lidas', { conversa: '5544999990001@s.whatsapp.net', quantidade: 1 });
@@ -265,18 +280,39 @@ test('marcar lidas com quantidade marca as N recebidas mais recentes', async () 
   ]);
 });
 
-test('marcar lidas não chama a Evolution quando não há não lidas ou recebidas', async () => {
+test('marcar lidas em grupo manda o autor de cada mensagem e avisa do limite da Evolution', async () => {
+  const client = await connect();
+  const r = await call(client, 'whatsapp_marcar_lidas', { conversa: '120363000000000000@g.us' });
+  assert.equal(r.isError, false, r.text);
+  assert.equal(r.json.grupo, true);
+  assert.equal(r.json.comAutor, true);
+  assert.match(r.json.avisos[0], /grupos/);
+  assert.deepEqual(lastRequest('/chat/markMessageAsRead/')?.body.readMessages, [
+    { remoteJid: '120363000000000000@g.us', fromMe: false, id: 'G2', participant: '5511988887777@s.whatsapp.net' },
+  ]);
+});
+
+test('marcar lidas manda de novo sem o autor se a Evolution recusar o campo', async () => {
   const client = await connect();
   const before = mock.requests.length;
-  const g = await call(client, 'whatsapp_marcar_lidas', { conversa: '120363000000000000@g.us' });
-  assert.equal(g.isError, false, g.text);
-  assert.equal(g.json.grupo, true);
-  assert.equal(g.json.marcadas, 0);
-  assert.match(g.json.motivo, /não tem mensagens não lidas/);
+  mock.failNext('/chat/markMessageAsRead/', 400, { status: 400, error: 'Bad Request', response: { message: ['participant not allowed'] } });
+  const r = await call(client, 'whatsapp_marcar_lidas', { conversa: '120363000000000000@g.us' });
+  assert.equal(r.isError, false, r.text);
+  assert.equal(r.json.marcadas, 1);
+  assert.equal(r.json.comAutor, undefined);
+  const marks = mock.requests.slice(before).filter((q) => q.path.startsWith('/chat/markMessageAsRead/'));
+  assert.equal(marks.length, 2);
+  assert.equal(marks[0].body.readMessages[0].participant, '5511988887777@s.whatsapp.net');
+  assert.deepEqual(marks[1].body.readMessages, [{ remoteJid: '120363000000000000@g.us', fromMe: false, id: 'G2' }]);
+});
 
-  const f = await call(client, 'whatsapp_marcar_lidas', { conversa: '120363000000000000@g.us', quantidade: 5 });
-  assert.equal(f.json.marcadas, 0);
-  assert.match(f.json.motivo, /Não achei mensagens recebidas/);
+test('marcar lidas sem mensagens recebidas salvas não chama a Evolution', async () => {
+  const client = await connect();
+  const before = mock.requests.length;
+  const r = await call(client, 'whatsapp_marcar_lidas', { conversa: '5511988887777' });
+  assert.equal(r.isError, false, r.text);
+  assert.equal(r.json.marcadas, 0);
+  assert.match(r.json.motivo, /Não achei mensagens recebidas/);
   assert.ok(!mock.requests.slice(before).some((q) => q.path.startsWith('/chat/markMessageAsRead/')));
 });
 

@@ -71,6 +71,19 @@ export const MESSAGES = [
     message: { documentMessage: { fileName: 'tabela-FREIOS.pdf', caption: '' } },
     messageTimestamp: NOW - 120,
   },
+  {
+    id: 'g2',
+    key: {
+      id: 'G2',
+      remoteJid: '120363000000000000@g.us',
+      fromMe: false,
+      participant: '5511988887777@s.whatsapp.net',
+    },
+    pushName: 'João Peças',
+    messageType: 'conversation',
+    message: { conversation: 'Reunião dos sócios amanhã às 9h' },
+    messageTimestamp: NOW - 200,
+  },
 ];
 
 export const CONTACTS = [
