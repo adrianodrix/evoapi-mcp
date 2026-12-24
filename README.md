@@ -15,7 +15,7 @@ Servidor MCP pequeno que fica na frente da sua **Evolution API v2** e deixa o Cl
 | `whatsapp_ler_mensagens` | Mensagens de uma conversa (por número ou JID), com página e período. | leitura |
 | `whatsapp_buscar_mensagens` | Procura um trecho de texto, legenda ou nome de arquivo, sem ligar para acento e maiúsculas. | leitura |
 | `whatsapp_buscar_contato` | Procura por nome ou número; com número, confere se ele tem WhatsApp. | leitura |
-| `whatsapp_enviar_texto` | Envia texto para número ou grupo. | **envio** |
+| `whatsapp_enviar_texto` | Envia texto para número ou grupo. Links vão sem o cartão de prévia, a não ser com `previa_link: true`. | **envio** |
 | `whatsapp_enviar_midia` | Envia imagem, vídeo, documento ou áudio de voz a partir de uma URL. | **envio** |
 | `whatsapp_marcar_lidas` | Marca como lidas as mensagens recebidas mais recentes de uma conversa ou grupo. Não envia mensagem, mas muda o estado de leitura no celular. | muda estado |
 
@@ -142,6 +142,7 @@ Os testes não tocam em nenhuma Evolution real. Eles sobem uma Evolution falsa e
 - **Nome do contato:** é o nome do perfil do WhatsApp (ou do grupo), não o da agenda do celular.
 - **Filtro de data:** a Evolution só filtra quando vêm início e fim juntos; o servidor completa a ponta que faltar.
 - **Mídia:** o envio é só por URL pública, que a Evolution baixa. Receber arquivos devolve o texto e, se a Evolution guarda mídia em S3, o `midiaUrl`; o arquivo em si não vem.
+- **Prévia de link:** desligada por padrão. Com ela, a Evolution 2.4 monta um cartão no formato de anúncio e a mensagem pode não chegar, sem erro nenhum ([issue 2762](https://github.com/evolution-foundation/evolution-api/issues/2762)). O link continua clicável.
 - **Grupos:** dá para enviar para o JID do grupo (`...@g.us`). Não há ferramentas de administração de grupo.
 - **Marcar como lida:** só marca mensagens que a Evolution salvou no banco. **Em grupos, a Evolution 2.3.x descarta o autor (`participant`) de cada mensagem antes de mandar a confirmação ao WhatsApp, e por isso o grupo pode não zerar no celular, sobretudo os grupos mais novos (`120363…@g.us`).** Corrigir isso pede mudar a própria Evolution: manter o `participant` em `markMessageAsRead`, ou criar uma rota que use `chatModify({ markRead: true, lastMessages })` do Baileys. A Evolution manda a confirmação de leitura só para conversas de número (`@s.whatsapp.net`) e grupos (`@g.us`); conversas com identificador `@lid` podem ser ignoradas por ela, e a resposta avisa. O contador de não lidas que `whatsapp_listar_conversas` mostra vem do banco da Evolution e pode demorar a zerar depois de marcar.
 - **Sem sessão:** cada chamada é independente. Não há avisos em tempo real de mensagem nova; o Claude lê quando você pede.

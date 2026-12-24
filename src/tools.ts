@@ -165,7 +165,12 @@ export function buildServer(config: Config, evo: EvolutionClient): McpServer {
         inputSchema: {
           destino: z.string().min(3).describe('Número com DDI e DDD, ou JID da conversa ou do grupo.'),
           texto: z.string().min(1).max(4096).describe('Texto da mensagem. Aceita *negrito*, _itálico_ e quebras de linha.'),
-          previa_link: z.boolean().optional().describe('Mostrar a prévia do primeiro link do texto. Padrão: sim.'),
+          previa_link: z
+            .boolean()
+            .optional()
+            .describe(
+              'Mostrar o cartão de prévia do primeiro link do texto. Padrão: não, porque com a prévia a mensagem pode não chegar. Sem ela o link continua clicável.',
+            ),
           atraso_ms: z
             .number()
             .int()
@@ -184,7 +189,10 @@ export function buildServer(config: Config, evo: EvolutionClient): McpServer {
           const res = await evo.sendText(instance, {
             number,
             text: texto,
-            ...(previa_link !== undefined ? { linkPreview: previa_link } : {}),
+            // Sempre explícito: sem o campo, a Evolution 2.4 monta uma prévia no
+            // formato de anúncio (externalAdReply) e a mensagem pode não chegar.
+            // https://github.com/evolution-foundation/evolution-api/issues/2762
+            linkPreview: previa_link ?? false,
             ...(atraso_ms ? { delay: atraso_ms } : {}),
           });
           return ok({
