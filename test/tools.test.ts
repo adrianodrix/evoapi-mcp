@@ -102,7 +102,7 @@ test('status mostra a conexão e erro de instância inexistente', async () => {
 
 test('enviar texto manda number limpo e text', async () => {
   const client = await connect();
-  const r = await call(client, 'whatsapp_enviar_texto', { destino: '+55 44 99999-0001', texto: 'Olá, *Alysson*', previa_link: false });
+  const r = await call(client, 'whatsapp_enviar_texto', { destino: '+55 44 99999-0001', texto: 'Olá, *Alysson*' });
   assert.equal(r.isError, false, r.text);
   assert.equal(r.json.enviado, true);
   assert.equal(r.json.idMensagem, 'ENVIADA1');
@@ -110,6 +110,20 @@ test('enviar texto manda number limpo e text', async () => {
   assert.equal(req?.method, 'POST');
   assert.equal(req?.path, `/message/sendText/${INSTANCE}`);
   assert.deepEqual(req?.body, { number: '5544999990001', text: 'Olá, *Alysson*', linkPreview: false });
+});
+
+test('enviar texto com link só pede a prévia quando previa_link é true', async () => {
+  const client = await connect();
+  const base = { destino: '5544999990001', texto: 'Entra em https://exemplo.com.br/entrar' };
+  for (const [previa_link, esperado] of [
+    [undefined, false],
+    [false, false],
+    [true, true],
+  ] as const) {
+    const r = await call(client, 'whatsapp_enviar_texto', previa_link === undefined ? base : { ...base, previa_link });
+    assert.equal(r.isError, false, r.text);
+    assert.deepEqual(lastRequest('/message/sendText/')?.body, { number: base.destino, text: base.texto, linkPreview: esperado });
+  }
 });
 
 test('enviar texto recusa número curto e instância fora da lista', async () => {
